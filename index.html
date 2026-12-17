@@ -964,7 +964,8 @@ body:has(#app:not(.hidden)){background:linear-gradient(135deg,#fff,#f7f7f7)!impo
 #app #home .home-banner .deck{grid-area:2/2/3/3!important;width:100%!important;max-width:150px!important;margin:0!important;justify-self:center!important;align-self:center!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;}
 #app #home .home-copy p{grid-area:3/1/4/3!important;margin:0!important;line-height:1.5!important;max-width:none!important;}
 }
-</style></head><body>
+</style><style>#app #scTab{position:relative}#app #scTab.sc-live::after{content:"";position:absolute;right:7px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#e53935;pointer-events:none}@media(max-width:750px){#app #scTab.sc-live::after{top:12px;right:10px;transform:none}}</style>
+</head><body>
 <div id="foxStartup" role="status" aria-label="Between The Lines 로딩 중"><div class="startup-brand"><strong>BTL.</strong><small>PRIVATE READING SOCIETY</small><div class="startup-track" aria-hidden="true"></div></div></div>
 <script id="setup" type="text/plain">-- BTL 신규 프로젝트용 SQL은 별도로 구성해야 합니다.</script>
 <script>const SUPABASE_URL='https://aknyqgmrvsnrrbbubeqc.supabase.co';const SUPABASE_ANON_KEY='sb_publishable_kdzJdilIfnCqtenxVeQVGw_UgJIU1Ho';const MAILPREFIX='dldbgml1112+btl.';</script>
@@ -1850,7 +1851,9 @@ $('#cmtForm').onsubmit=async e=>{e.preventDefault();const nickname=$('#cmtNick')
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]; // TURN을 쓰게 되면 여기에 추가
 let sbS=null,scCh=null,scStream=null,scPeers={},scSharing=false;const scMe=crypto.randomUUID();
 function scStatus(t){$('#scStatus').textContent=t}
-function scBadge(on){$('#scTab').textContent='화면 공유'+(on?' 🔴':'')}
+let scRemoteLive=false;
+function scBadge(on){scRemoteLive=on;scBadgeRender()}
+function scBadgeRender(){$('#scTab').classList.toggle('sc-live',scSharing||scRemoteLive)}
 function scSend(m){if(scCh)scCh.send({type:'broadcast',event:'sig',payload:{...m,from:scMe}})}
 function scClose(id){const p=scPeers[id];if(p){try{p.pc.close()}catch{}delete scPeers[id]}}
 function scPeer(id){const pc=new RTCPeerConnection({iceServers:ICE}),p={pc,queue:[],out:[],ready:false,hold:true};scPeers[id]=p;
@@ -1868,7 +1871,7 @@ async function scOnSig({payload:m}){
  const incoming='in:'+m.from,outgoing='out:'+m.from;
  try{
  if(m.type==='live'){scBadge(true);scSend({type:'watch',to:m.from})}
- if(m.type==='stop'){if(scPeers[incoming])clearRemote();scStatus('상대방이 화면 공유를 종료했어요.')}
+ if(m.type==='stop'){if(scPeers[incoming])clearRemote();else if(!Object.keys(scPeers).some(k=>k.startsWith('in:')))scBadge(false);scStatus('상대방이 화면 공유를 종료했어요.')}
  if(m.type==='watch'&&scSharing){
  scClose(outgoing);const p=scPeer(outgoing);p.sid=crypto.randomUUID();
  for(const track of scStream.getTracks())p.pc.addTrack(track,scStream);
@@ -1913,10 +1916,10 @@ async function scStart(){if(scCh?.state!=="joined")return scStatus("화면 공�
  if(!navigator.mediaDevices?.getDisplayMedia){scStatus('이 기기/브라우저는 화면 공유를 시작할 수 없어요. PC의 크롬·엣지·사파리에서 해 주세요. (휴대폰에서도 볼 수 있어요.)');return}
  try{scStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30,displaySurface:'browser'},audio:true,selfBrowserSurface:'exclude',preferCurrentTab:false})}catch{return}
  if(!token){scStream.getTracks().forEach(t=>t.stop());return}const vt=scStream.getVideoTracks()[0];vt.contentHint='detail';vt.onended=scStop;
- scSharing=true;preview(true);
+ scSharing=true;scBadgeRender();preview(true);
  $('#scStart').classList.add('hidden');$('#scStopBtn').classList.remove('hidden');
  scStatus('내 화면 공유 중');scSend({type:'live'})}
-function scStop(){if(!scSharing)return;scSharing=false;scStream&&scStream.getTracks().forEach(t=>t.stop());scStream=null;Object.keys(scPeers).filter(k=>k.startsWith('out:')).forEach(scClose);scSend({type:'stop'});preview(false);$('#scStart').classList.remove('hidden');$('#scStopBtn').classList.add('hidden');scStatus('공유를 종료했어요.')}
+function scStop(){if(!scSharing)return;scSharing=false;scBadgeRender();scStream&&scStream.getTracks().forEach(t=>t.stop());scStream=null;Object.keys(scPeers).filter(k=>k.startsWith('out:')).forEach(scClose);scSend({type:'stop'});preview(false);$('#scStart').classList.remove('hidden');$('#scStopBtn').classList.add('hidden');scStatus('공유를 종료했어요.')}
 async function scJoin(){
  if(sbS)return;if(!window.supabase||!window.RTCPeerConnection){scStatus('화면 공유를 쓸 수 없어요. 새로고침 해 주세요.');return}
  sbS=sb;
