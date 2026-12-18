@@ -1235,7 +1235,7 @@ body:has(#app:not(.hidden)){background:linear-gradient(135deg,#fff,#f7f7f7)!impo
  html.btwn-chat-keyboard #app #chat #sharedChatBox .photoGrid{width:min(66vw,340px);max-width:100%}
  html.btwn-chat-keyboard #app #chat #sharedChatBox .photoGrid.single button{aspect-ratio:4/3}
 }
-</style></head><body>
+</style><style>#camPanel{margin:8px 0} .cam-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cam-controls button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 3px;font-size:12px;min-height:34px}#camStatus{font-size:11px;color:var(--muted)}#camStatus:not(:empty){margin:5px 0}#camTiles{display:flex;gap:8px;overflow:auto}#camTiles>div{position:relative;flex:0 0 clamp(100px,20vw,180px);aspect-ratio:4/3;background:#111;border-radius:8px;overflow:hidden}#camTiles video{width:100%;height:100%;object-fit:cover}#camTiles span{position:absolute;bottom:4px;left:5px;background:#000a;color:white;font-size:10px;padding:3px 5px;border-radius:4px}</style></head><body>
 <div id="foxStartup" role="status" aria-label="Between The Lines 로딩 중"><div class="startup-brand"><strong>BTWN.</strong><small>PRIVATE READING SOCIETY</small><div class="startup-track" aria-hidden="true"></div></div></div>
 <script id="setup" type="text/plain">-- BTWN 신규 프로젝트용 SQL은 별도로 구성해야 합니다.</script>
 <script>const SUPABASE_URL='https://aknyqgmrvsnrrbbubeqc.supabase.co';const SUPABASE_ANON_KEY='sb_publishable_kdzJdilIfnCqtenxVeQVGw_UgJIU1Ho';const MAILPREFIX='dldbgml1112+btl.';</script>
@@ -2192,6 +2192,7 @@ function clearRemote(){
 }
 async function scOnSig({payload:m}){
  if(!m||m.from===scMe||(m.to&&m.to!==scMe))return;
+ if(m.type.startsWith('cam-'))return camSignal(m);
  const incoming='in:'+m.from,outgoing='out:'+m.from;
  try{
  if(m.type==='live'){scBadge(true);scSend({type:'watch',to:m.from})}
@@ -2212,6 +2213,33 @@ async function scOnSig({payload:m}){
  }catch(e){scStatus('연결 오류 · 다시 연결을 눌러 주세요. '+e.message)}
 }
 $('#watchAgain').onclick=()=>{if(scCh?.state==='joined'){scStatus('상대방 화면 확인 중');scSend({type:'watch'})}else{scStatus('신호 연결 재시도 중');const ch=scCh;scCh=null;sbS=null;if(ch)sb?.removeChannel(ch).finally(scJoin);else if(sb)scJoin()}};
+
+const camPeers=new Map(),camRemote=new Map();let camStream=null,camBusy=false,camFacing='user',camEpoch=0;
+const camPanel=document.createElement('div');camPanel.id='camPanel';camPanel.innerHTML=`<div class="cam-controls"><button type="button" id="camToggle">카메라 켜기</button><button type="button" id="camMic" disabled>마이크 끄기</button><button type="button" id="camFlip" disabled>카메라 전환</button><button type="button" id="camAudio">상대 소리 켜기</button></div><div id="camStatus" role="status"></div><div id="camTiles"><div id="camSelf" hidden><video autoplay muted playsinline></video><span>나</span></div></div>`;
+$('#scWorkspace').before(camPanel);
+function camSend(type,extra={}){scSend({type:'cam-'+type,...extra})}
+function camStatus(t){$('#camStatus').textContent=t}
+function camAnnounce(){if(camStream)camSend('live');camSend('watch')}
+function camClose(key){const p=camPeers.get(key);if(p){p.pc.close();camPeers.delete(key)}}
+function camRemove(id){camClose('in:'+id);camRemote.get(id)?.remove();camRemote.delete(id)}
+function camClear(){for(const k of [...camPeers.keys()])camClose(k);for(const id of [...camRemote.keys()])camRemove(id)}
+function camPeer(key,sid){camClose(key);const pc=new RTCPeerConnection({iceServers:ICE}),p={pc,sid,queue:[],out:[],ready:false};camPeers.set(key,p);pc.onicecandidate=e=>{if(e.candidate){if(p.ready)camSend('ice',{to:key.slice(key.indexOf(':')+1),sid,candidate:e.candidate});else p.out.push(e.candidate)}};pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')camStatus('영상 연결 실패 · 네트워크 또는 TURN 서버 확인 필요')};return p}
+function camRelease(p,id){p.ready=true;for(const candidate of p.out)camSend('ice',{to:id,sid:p.sid,candidate});p.out=[]}
+async function camFlush(p){for(const c of p.queue)await p.pc.addIceCandidate(c).catch(()=>{});p.queue=[]}
+async function camSignal(m){const i='in:'+m.from,o='out:'+m.from;try{
+if(m.type==='cam-live'){camSend('watch',{to:m.from});return}
+if(m.type==='cam-stop'){camRemove(m.from);return}
+if(m.type==='cam-watch'&&camStream){const p=camPeer(o,crypto.randomUUID());for(const t of camStream.getTracks())p.pc.addTrack(t,camStream);await p.pc.setLocalDescription(await p.pc.createOffer());if(camPeers.get(o)!==p)return;camSend('offer',{to:m.from,sid:p.sid,sdp:p.pc.localDescription});camRelease(p,m.from);return}
+if(m.type==='cam-offer'){camRemove(m.from);const p=camPeer(i,m.sid);p.pc.ontrack=e=>{if(camPeers.get(i)!==p)return;let tile=camRemote.get(m.from);if(!tile){tile=document.createElement('div');tile.innerHTML='<video autoplay playsinline muted></video><span>상대방</span>';$('#camTiles').append(tile);camRemote.set(m.from,tile)}const v=tile.querySelector('video');v.srcObject=e.streams[0];v.play().catch(()=>{});};await p.pc.setRemoteDescription(m.sdp);await camFlush(p);await p.pc.setLocalDescription(await p.pc.createAnswer());camSend('answer',{to:m.from,sid:p.sid,sdp:p.pc.localDescription});camRelease(p,m.from);return}
+if(m.type==='cam-answer'){const p=camPeers.get(o);if(p?.sid===m.sid){await p.pc.setRemoteDescription(m.sdp);await camFlush(p)}return}
+if(m.type==='cam-ice'){const p=[camPeers.get(i),camPeers.get(o)].find(x=>x?.sid===m.sid);if(p){if(p.pc.remoteDescription)await p.pc.addIceCandidate(m.candidate);else p.queue.push(m.candidate)}}
+}catch(e){camStatus('영상 연결 오류 · '+e.message)}}
+function camStop(){camEpoch++;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;camSend('stop')}for(const k of [...camPeers.keys()])if(k.startsWith('out:'))camClose(k);$('#camSelf video').srcObject=null;$('#camSelf').hidden=true;$('#camToggle').textContent='카메라 켜기';$('#camMic').disabled=true;$('#camFlip').disabled=true;camStatus('')}
+async function camStart(){if(camBusy)return;if(camStream){camStop();return}if(scCh?.state!=='joined')return camStatus('연결 상태를 확인해 주세요.');camBusy=true;const epoch=++camEpoch;try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing},audio:true});if(epoch!==camEpoch||!token){stream.getTracks().forEach(t=>t.stop());return}camStream=stream;$('#camSelf video').srcObject=stream;$('#camSelf').hidden=false;$('#camToggle').textContent='카메라 끄기';$('#camMic').disabled=false;$('#camMic').textContent='마이크 끄기';$('#camFlip').disabled=false;stream.getVideoTracks()[0].onended=camStop;camAnnounce();camStatus('카메라 연결 중')}catch(e){camStatus('카메라·마이크 권한 또는 기기를 확인해 주세요. '+e.message)}finally{camBusy=false}}
+$('#camToggle').onclick=camStart;$('#camMic').onclick=()=>{const t=camStream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('#camMic').textContent=t.enabled?'마이크 끄기':'마이크 켜기'}};
+$('#camFlip').onclick=async()=>{if(!camStream||camBusy)return;camBusy=true;const old=camStream,epoch=camEpoch,next=camFacing==='user'?'environment':'user';try{const v=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:next}},audio:false});if(camStream!==old||epoch!==camEpoch){v.getTracks().forEach(t=>t.stop());return}const track=v.getVideoTracks()[0];for(const [k,p] of camPeers)if(k.startsWith('out:')){const sender=p.pc.getSenders().find(x=>x.track?.kind==='video');if(sender)await sender.replaceTrack(track)}for(const t of old.getVideoTracks()){old.removeTrack(t);t.stop()}old.addTrack(track);track.onended=camStop;camFacing=next;$('#camSelf video').srcObject=old}catch(e){camStatus('카메라 전환 불가 · '+e.message)}finally{camBusy=false}};
+$('#camAudio').onclick=()=>{for(const tile of camRemote.values()){const v=tile.querySelector('video');v.muted=false;v.play().catch(()=>{})}};
+
 const stageWrap=$('#stageWrap');
 function sizeScreenStage(){if(window.matchMedia('(max-width: 760px)').matches){stageWrap.style.removeProperty('--sc-height');return;}if($('#screen').classList.contains('hidden'))return;const motionWrap=$('#screen>.wrap'),motionTranslate=getComputedStyle(motionWrap).translate.split(' '),motionY=Number.parseFloat(motionTranslate[1])||0;const top=$('#scWorkspace').getBoundingClientRect().top-motionY;const h=window.innerHeight-Math.max(0,top)-16;stageWrap.style.setProperty('--sc-height',Math.max(280,h,Math.round(window.innerHeight*.55))+'px')}
 window.addEventListener('resize',sizeScreenStage);window.addEventListener('scroll',sizeScreenStage,{passive:true});
@@ -2247,8 +2275,8 @@ function scStop(){if(!scSharing)return;scSharing=false;scBadgeRender();scStream&
 async function scJoin(){
  if(sbS)return;if(!window.supabase||!window.RTCPeerConnection){scStatus('화면 공유를 쓸 수 없어요. 새로고침 해 주세요.');return}
  sbS=sb;
- scCh=sbS.channel('fox-screen',{config:{private:true,broadcast:{self:false}}}).on('broadcast',{event:'sig'},scOnSig).subscribe(s=>{if(s==='SUBSCRIBED'){if(!scSharing)scStatus('상대방이 화면을 공유하면 자동으로 표시돼요.');if(scSharing)scSend({type:'live'});scSend({type:'watch'})}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')scStatus('🔴 연결 오류 · 새로고침 해 주세요')})}
-function scLeave(){Object.keys(scPeers).forEach(scClose);$("#scVideo").srcObject=null;$("#scVideo").classList.add("sc-no-stream");$("#scEmpty").classList.remove("hidden");scStop();if(sbS&&scCh)sbS.removeChannel(scCh);scCh=null;sbS=null;scBadge(false)}
+ scCh=sbS.channel('fox-screen',{config:{private:true,broadcast:{self:false}}}).on('broadcast',{event:'sig'},scOnSig).subscribe(s=>{if(s==='SUBSCRIBED'){if(!scSharing)scStatus('상대방이 화면을 공유하면 자동으로 표시돼요.');if(scSharing)scSend({type:'live'});scSend({type:'watch'});camAnnounce()}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')scStatus('🔴 연결 오류 · 새로고침 해 주세요')})}
+function scLeave(){camStop();camClear();Object.keys(scPeers).forEach(scClose);$("#scVideo").srcObject=null;$("#scVideo").classList.add("sc-no-stream");$("#scEmpty").classList.remove("hidden");scStop();if(sbS&&scCh)sbS.removeChannel(scCh);scCh=null;sbS=null;scBadge(false)}
 $('#scTab').onclick=()=>switchSection('screen');$('#scStart').onclick=scStart;$('#scStopBtn').onclick=scStop;
 function syncScreenAudioButton(){const v=$('#scVideo'),b=$('#scMute');b.textContent=v.muted?'소리 켜기':'소리 끄기';b.dataset.audioAction=v.muted?'unmute':'mute';b.setAttribute('aria-label',b.textContent)}
 $('#scVideo').addEventListener('volumechange',syncScreenAudioButton);
