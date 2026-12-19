@@ -2123,7 +2123,7 @@ async function manageMsg(m,del){
  if(del)dropMsg(m.id);else updateMsg(rows[0]);foxHistoryChange(del?m:rows[0],del)
  }catch(e){alert('처리 실패 · 최신 #setup SQL 적용 여부를 확인해 주세요. '+e.message)}
 }
-function pushChat(m,fresh){if(chatMsgs.some(x=>x.id===m.id))return;chatMsgs.push(m);if(fresh&&!$('#screen').classList.contains('hidden')&&!scChatWanted&&m.nickname!==$('#chatNick').value.trim()){scUnread++;updateScChatButton()}const log=$('#chatLog'),near=log.scrollHeight-log.scrollTop-log.clientHeight<120;const node=chatEl(m);log.append(node);if(fresh)window.btwnAnimateChat?.(node);if(near||(fresh&&m.nickname===$('#chatNick').value.trim()))log.scrollTop=log.scrollHeight}
+function pushChat(m,fresh){if(chatMsgs.some(x=>x.id===m.id))return;chatMsgs.push(m);if(fresh&&!$('#screen').classList.contains('hidden')&&!scChatWanted&&m.nickname!==$('#chatNick').value.trim()){scUnread++;updateScChatButton()}const log=$('#chatLog'),near=log.scrollHeight-log.scrollTop-log.clientHeight<120;const node=chatEl(m);log.append(node);if(!window.clubIosChatMotion?.(node,m.id,!!fresh,m.nickname===$('#chatNick').value.trim())&&fresh)window.btwnAnimateChat?.(node);if(near||(fresh&&m.nickname===$('#chatNick').value.trim()))log.scrollTop=log.scrollHeight}
 async function loadChat(){const rows=await request('/rest/v1/chat_messages?select=id,owner_id,nickname,content,created_at&order=created_at.desc&limit=100');chatMsgs=[];$('#chatLog').replaceChildren();rows.reverse().forEach(m=>pushChat(m));$('#chatLog').scrollTop=$('#chatLog').scrollHeight}
 function stopChat(){clearTimeout(chatRetry);chatRetry=null;chatRetryDelay=1500;closeChatSearch();resetMedia();viewer.close();draft.value='';chatMsgs=[];$("#chatLog").replaceChildren();if(sb&&chatCh)sb.removeChannel(chatCh);chatCh=null;sb=null;chatLive=false}
 function setChatStatus(text,state='pending'){const status=$('#chatStatus');status.textContent=state==='connected'?'연결됨':state==='error'?(text.includes('재시도')?'재연결 중':'연결 실패'):'연결 중';status.dataset.state=state;status.title=text;status.setAttribute('aria-label',text);}
@@ -2628,6 +2628,7 @@ for(const id of ['localVideo','scVideo']){
     const section=$(id);
     // Chat and screen share enter as a single visual group, without changing layout.
     if(id==='chat'||id==='screen'){
+      if(id==='chat'&&window.clubIosChatEntrance?.())return;
       if(id==='screen'&&$('stageWrap').classList.contains('expanded'))return;
       const a=reveal(section.querySelector(':scope > .wrap'),0,20,780);
       if(a){
@@ -3029,4 +3030,92 @@ html.club-ios.sc-keyboard #app #screen #stageWrap#stageWrap.expanded #scChatDock
  if(!window.CSS||!CSS.supports('font-size','1cqw')){const cards=document.querySelectorAll('#home .home-banner .deck,#login .login-brand .deck');function sizeCards(){for(const card of cards){const w=card.clientWidth;if(w>0){card.style.setProperty('--ios-card-unit',(w/100)+'px');card.style.setProperty('--ios-card-height',(w/1.59)+'px');}}}if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(sizeCards);for(const card of cards)ro.observe(card);}window.addEventListener('resize',sizeCards);new MutationObserver(sizeCards).observe(app,{attributes:true,attributeFilter:['class']});new MutationObserver(sizeCards).observe(document.getElementById('login'),{attributes:true,attributeFilter:['class']});sizeCards();}
 })();
 </script>
+<style id="ios-chat-motion-once">
+@keyframes clubIosChatArrival{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes clubIosChatEntrance{from{opacity:.35}to{opacity:1}}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){
+ html.club-ios #sharedChatBox .chat-row.club-ios-chat-arrival{animation:clubIosChatArrival 620ms cubic-bezier(.22,.7,.25,1) 1 both;}
+ html.club-ios #chat>.wrap.club-ios-chat-entrance{animation:clubIosChatEntrance 780ms cubic-bezier(.22,.7,.25,1) 1 both;}
+}
+@media(max-width:760px){
+ html.club-ios #sharedChatBox .chat-log{scroll-behavior:auto!important;}
+}
+</style>
+<script id="ios-chat-motion-once-controller">
+(function(){
+ const root=document.documentElement;
+ if(!root.classList.contains('club-ios'))return;
+ const chat=document.getElementById('chat'),box=document.getElementById('sharedChatBox'),app=document.getElementById('app');
+ if(!chat||!box||!app)return;
+ const narrow=matchMedia('(max-width:760px)'),reduced=matchMedia('(prefers-reduced-motion:reduce)');
+ const seen=new Set(),active=new Map();
+ let lastUserScroll=0,entryVisible=false;
+ function clear(node){const item=active.get(node);if(!item)return;clearTimeout(item.timer);node.removeEventListener('animationend',item.end);node.removeEventListener('animationcancel',item.end);node.classList.remove(item.cls);active.delete(node);}
+ function once(node,cls,duration){if(!node||!narrow.matches||reduced.matches||active.has(node))return;
+  const end=e=>{if(e.target===node)clear(node);};
+  active.set(node,{cls,end,timer:setTimeout(()=>clear(node),duration+100)});
+  node.addEventListener('animationend',end);node.addEventListener('animationcancel',end);
+  node.classList.add(cls);
+ }
+ function stopForScroll(){lastUserScroll=Date.now();for(const node of Array.from(active.keys()))clear(node);}
+ // Gesture starts before scrolling: never move or reanimate a row already on screen.
+ for(const type of ['touchmove','wheel'])box.addEventListener(type,stopForScroll,{passive:true,capture:true});
+ box.addEventListener('scroll',()=>{if(Date.now()-lastUserScroll<250)stopForScroll();},{passive:true,capture:true});
+ box.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key)&&!e.target.matches('input,textarea,select,[contenteditable]'))stopForScroll();},true);
+ box.addEventListener('focusin',()=>{const wrap=chat.querySelector(':scope > .wrap');if(wrap)clear(wrap);},true);
+ // Called only from pushChat, never from scroll/layout/visibility observers.
+ // Old/initial rows are remembered without animation; later insertions animate once by ID.
+ window.clubIosChatMotion=function(node,id,fresh,mine){
+  if(!narrow.matches)return false;
+  const key=id==null?null:String(id),known=key!==null&&seen.has(key);
+  if(key!==null&&!known){seen.add(key);if(seen.size>3000)seen.delete(seen.values().next().value);}
+  if(fresh&&!known&&!reduced.matches&&box.getClientRects().length&&node.getClientRects().length&&(mine||Date.now()-lastUserScroll>=250))once(node,'club-ios-chat-arrival',620);
+  return true;
+ };
+ // Normal entry is an opacity-only fade, with no persistent transform on the scrolling parent.
+ window.clubIosChatEntrance=function(){
+  if(!narrow.matches)return false;
+  const wrap=chat.querySelector(':scope > .wrap');
+  if(!reduced.matches)once(wrap,'club-ios-chat-entrance',780);
+  return true;
+ };
+ function checkEntry(){const on=!app.classList.contains('hidden')&&!chat.classList.contains('hidden');if(!on&&entryVisible){for(const node of Array.from(active.keys()))clear(node);}entryVisible=on;}
+ const obs=new MutationObserver(checkEntry);obs.observe(app,{attributes:true,attributeFilter:['class']});obs.observe(chat,{attributes:true,attributeFilter:['class']});
+ checkEntry();
+})();
+</script>
+<style id="ios-btwn-search-date-unified">
+/* Only the iOS phone filter rows. Match the existing date-control dimensions. */
+@media(max-width:760px){
+ html.club-ios #app #reviews .btl-review-controls :is(#search,#genreFilter,#sort),
+ html.club-ios #app #board #boardFilters :is(#boardSearch,#boardDateBtn),
+ html.club-ios #app #board #boardDatePanel :is(#boardDate,#boardDateClear){
+  box-sizing:border-box!important;width:100%!important;min-width:0!important;
+  height:42px!important;min-height:42px!important;max-height:42px!important;
+  margin:0!important;padding:0 12px!important;border:1px solid #ddd!important;
+  border-radius:8px!important;background-color:#f5f5f5!important;color:#666!important;
+  font-family:inherit!important;font-size:16px!important;font-weight:400!important;
+  line-height:normal!important;letter-spacing:0!important;box-shadow:none!important;
+ }
+ html.club-ios #app #reviews .btl-review-controls #search,
+ html.club-ios #app #board #boardFilters #boardSearch{
+  -webkit-appearance:none!important;appearance:none!important;text-align:left!important;
+ }
+ html.club-ios #app #reviews .btl-review-controls #search::placeholder,
+ html.club-ios #app #board #boardFilters #boardSearch::placeholder{
+  font-family:inherit!important;font-size:16px!important;font-weight:400!important;
+  letter-spacing:0!important;color:#666!important;opacity:1!important;
+ }
+ html.club-ios #app #reviews .btl-review-controls :is(#genreFilter,#sort),
+ html.club-ios #app #board #boardDatePanel #boardDate{
+  padding-right:34px!important;-webkit-appearance:none!important;appearance:none!important;
+ }
+ html.club-ios #app #board #boardDatePanel #boardDate::-webkit-date-and-time-value{
+  text-align:left;min-width:0;min-height:1em;margin:0;
+ }
+ html.club-ios #app #reviews .btl-select-row{gap:10px!important;}
+ html.club-ios #app #board #boardFilters{gap:10px!important;}
+ html.club-ios #app #board #boardDatePanel:not([hidden]){gap:10px!important;}
+}
+</style>
 </body></html>
