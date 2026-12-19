@@ -3228,4 +3228,107 @@ html.club-ios.sc-keyboard #app #screen #stageWrap#stageWrap.expanded #scChatDock
  html.club-ios #app #board #boardDatePanel:not([hidden]){gap:10px!important;}
 }
 </style>
+
+<style id="ios-compact-writing-chat-polish">
+/* Keep the actual focus font at 16px; compact its visual size to 14px.
+   This is restricted to phone-sized iOS layouts. Do not touch chat motion or scroll logic. */
+@media(max-width:760px){
+ html.club-ios :is(#overlay,#boardOverlay,#cmtOverlay) .modal{overflow-x:hidden!important;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))!important;}
+ html.club-ios :is(#overlay,#boardOverlay,#cmtOverlay) .modal-head{align-items:flex-start!important;gap:8px!important;}
+ html.club-ios :is(#overlay,#boardOverlay,#cmtOverlay) .modal-head>.close{display:grid!important;place-items:center!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;margin:0 0 0 auto!important;padding:0!important;line-height:1!important;font-size:25px!important;color:#777!important;}
+ html.club-ios :is(#overlay #form,#boardOverlay #boardForm,#cmtOverlay #cmtForm) :is(.field input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=hidden]),.field select:not(.size-select),.lockOptions input[type=password]){
+  display:block!important;width:114.285714%!important;max-width:none!important;min-width:0!important;height:43.428572px!important;min-height:43.428572px!important;max-height:43.428572px!important;
+  margin:0 -14.285714% -5.428572px 0!important;transform:scale(.875)!important;transform-origin:left top!important;
+  padding:0 12.5714px!important;line-height:normal!important;font-weight:400!important;box-sizing:border-box!important;
+ }
+ html.club-ios :is(#overlay #form,#boardOverlay #boardForm) .field select:not(.size-select){padding:0 34px 0 12.5714px!important;background-size:16px 16px!important;background-position:right 12px center!important;}
+ html.club-ios :is(#overlay #form,#boardOverlay #boardForm,#cmtOverlay #cmtForm) .field textarea{
+  display:block!important;width:114.285714%!important;max-width:none!important;min-width:0!important;
+  transform:scale(.875)!important;transform-origin:left top!important;margin-right:-14.285714%!important;margin-bottom:var(--ios-textarea-trim,-18px)!important;
+  padding:10px 12.5714px!important;line-height:1.55!important;font-weight:400!important;box-sizing:border-box!important;
+ }
+ html.club-ios :is(#overlay #form,#boardOverlay #boardForm,#cmtOverlay #cmtForm) :is(input,textarea)::placeholder{font-family:inherit!important;font-size:16px!important;font-weight:400!important;opacity:1!important;}
+ html.club-ios :is(#overlay #form,#boardOverlay #boardForm,#cmtOverlay #cmtForm) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select):focus,
+ html.club-ios #app #sharedChatBox #chatInput:focus{outline:none!important;outline-offset:0!important;border-color:#888!important;box-shadow:inset 0 0 0 1px #aaa!important;}
+ /* The native font-size selector needs a wider rendered label and arrow. */
+ html.club-ios #overlay #form .field .editor-tools .size-select,
+ html.club-ios #boardOverlay #boardForm .field .editor-tools .size-select{
+  transform:scale(.75)!important;transform-origin:left center!important;
+  height:42.666667px!important;min-height:42.666667px!important;max-height:42.666667px!important;
+  padding:0 21px 0 8px!important;background-size:13px 13px!important;background-position:right 7px center!important;
+  font-weight:500!important;line-height:normal!important;align-self:center!important;
+ }
+ html.club-ios #overlay #form .field .editor-tools{grid-template-columns:30px minmax(74px,1fr) minmax(0,1.2fr) minmax(0,1fr)!important;grid-auto-rows:32px!important;}
+ html.club-ios #overlay #form .field .editor-tools .size-select{width:133.333333%!important;max-width:none!important;min-width:0!important;justify-self:start!important;margin:0!important;}
+ html.club-ios #boardOverlay #boardForm .field .editor-tools .size-select{width:112px!important;min-width:112px!important;max-width:none!important;flex:0 0 112px!important;margin:-5.333333px -28px -5.333333px 0!important;}
+ html.club-ios body>.top>.wrap>.top-right #user{text-decoration:none!important;}
+ /* Only the composer typography and profile proportions; leave its viewport controller alone. */
+ html.club-ios #app #sharedChatBox #chatForm{display:grid!important;grid-template-columns:40px minmax(0,1fr) 40px!important;grid-template-rows:40px!important;align-items:center!important;}
+ html.club-ios #app #sharedChatBox #chatForm #chatInput#chatInput#chatInput#chatInput#chatInput{
+  grid-column:2!important;grid-row:1!important;align-self:center!important;justify-self:start!important;
+  width:114.285714%!important;min-width:0!important;max-width:none!important;
+  height:45.714286px!important;min-height:45.714286px!important;max-height:45.714286px!important;
+  transform:scale(.875)!important;transform-origin:left center!important;margin:0!important;padding:0 11.428571px!important;
+ }
+ html.club-ios #app #sharedChatBox #chatForm #addChatPhoto{grid-column:1!important;grid-row:1!important;}
+ html.club-ios #app #sharedChatBox #chatForm #sendChat{grid-column:3!important;grid-row:1!important;}
+ html.club-ios #app #sharedChatBox #chatForm #chatInput::placeholder{font-size:16px!important;font-family:inherit!important;font-weight:400!important;}
+ html.club-ios #app #sharedChatBox .chat-profile-avatar{width:30px!important;height:30px!important;flex:0 0 30px!important;font-size:12px!important;}
+ html.club-ios #app #sharedChatBox .chat-row{gap:7px!important;}
+ html.club-ios #app #sharedChatBox .chat-profile-stack{max-width:calc(100% - 37px)!important;gap:3px!important;}
+ html.club-ios #app #sharedChatBox .chat-row.mine .chat-profile-stack{max-width:88%!important;}
+ html.club-ios #app #sharedChatBox .chat-profile-name{font-size:11px!important;line-height:1.4!important;}
+ html.club-ios #app #sharedChatBox .chat-text{font-size:13px!important;line-height:1.55!important;}
+ html.club-ios #app #sharedChatBox .chat-time{font-size:10px!important;line-height:1.35!important;}
+ html.club-ios #app #chat .unified-notes.chat-editorial-notes{padding-right:42px!important;min-height:34px!important;gap:3px!important;}
+ html.club-ios #app #chat #chatSearchToggle{width:32px!important;height:32px!important;}
+}
+@media(max-width:350px){
+ html.club-ios #overlay #form .field .editor-tools{grid-template-columns:1fr 1fr!important;}
+}
+</style>
+<script id="ios-compact-textarea-measure">
+(function(){
+ if(!document.documentElement.classList.contains('club-ios')||!window.ResizeObserver)return;
+ var narrow=matchMedia('(max-width:760px)');
+ var roots=['form','boardForm','cmtForm'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+ var observed=new WeakSet();
+ var ro=new ResizeObserver(function(entries){entries.forEach(function(entry){
+  var el=entry.target;if(!el.isConnected){ro.unobserve(el);return;}
+  var trim=narrow.matches?(-el.offsetHeight/8)+'px':'0px';
+  if(el.style.getPropertyValue('--ios-textarea-trim')!==trim)el.style.setProperty('--ios-textarea-trim',trim);
+ });});
+ function scan(){roots.forEach(function(root){root.querySelectorAll('.field textarea').forEach(function(el){if(!observed.has(el)){observed.add(el);ro.observe(el);}});});}
+ var mo=new MutationObserver(function(records){records.forEach(function(r){r.removedNodes.forEach(function(n){if(n.nodeType!==1)return;var nodes=n.matches('textarea')?[n]:Array.from(n.querySelectorAll('textarea'));nodes.forEach(function(el){if(!el.isConnected){ro.unobserve(el);observed.delete(el);}});});});scan();});
+ roots.forEach(function(root){mo.observe(root,{childList:true,subtree:true});});scan();
+})();
+</script>
+
+<style id="ios-chat-rounded-border-fix">
+/* Keep the original 12px outer radius. Clip the animated composer and
+   independently composited scrolling layer to this same rounded boundary. */
+@media(max-width:760px){
+ html.club-ios #app #chat #sharedChatBox{
+  position:relative!important;box-sizing:border-box!important;
+  width:100%!important;max-width:100%!important;
+  border-radius:12px!important;overflow:hidden!important;
+  background-clip:padding-box!important;
+  -webkit-clip-path:inset(0 round 12px);clip-path:inset(0 round 12px);
+ }
+ html.club-ios #app #chat #sharedChatBox .chat-log:not([hidden]){
+  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+  border-radius:11px 11px 0 0!important;
+ }
+ html.club-ios #app #chat #sharedChatBox #chatForm{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;margin:0!important;
+  border-radius:0 0 11px 11px!important;
+  background-clip:padding-box!important;overflow:hidden!important;
+ }
+ /* The bottom navigation's upward shadow was crossing the chat border. */
+ html.club-ios.club-chat-locked:not(.btwn-chat-keyboard) #app>.wrap>.section-switch{
+  box-shadow:none!important;
+ }
+}
+</style>
 </body></html>
