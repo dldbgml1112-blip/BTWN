@@ -3031,14 +3031,55 @@ html.club-ios.sc-keyboard #app #screen #stageWrap#stageWrap.expanded #scChatDock
 })();
 </script>
 <style id="ios-chat-motion-once">
-@keyframes clubIosChatArrival{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-@keyframes clubIosChatEntrance{from{opacity:.35}to{opacity:1}}
-@media(max-width:760px) and (prefers-reduced-motion:no-preference){
- html.club-ios #sharedChatBox .chat-row.club-ios-chat-arrival{animation:clubIosChatArrival 620ms cubic-bezier(.22,.7,.25,1) 1 both;}
- html.club-ios #chat>.wrap.club-ios-chat-entrance{animation:clubIosChatEntrance 780ms cubic-bezier(.22,.7,.25,1) 1 both;}
-}
+/* iPhone Safari: the chat viewport is locked; only the conversation scrolls.
+   No :has(), dvh, or transformed scroll container is needed. */
 @media(max-width:760px){
- html.club-ios #sharedChatBox .chat-log{scroll-behavior:auto!important;}
+ html.club-ios.club-chat-locked,html.club-ios.club-chat-locked body{
+  width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+  overflow:hidden!important;overscroll-behavior:none!important;scroll-behavior:auto!important;
+ }
+ html.club-ios.club-chat-locked body{position:fixed!important;top:0!important;left:0!important;margin:0!important;}
+ html.club-ios.club-chat-locked body>.foot,html.club-ios.club-chat-locked #app>.hero{display:none!important;}
+ html.club-ios.club-chat-locked #app:not(.hidden){height:100%!important;min-height:0!important;max-height:100%!important;padding-bottom:0!important;overflow:hidden!important;}
+ html.club-ios.club-chat-locked:not(.btwn-chat-keyboard) body>.top{
+  position:fixed!important;top:var(--club-chat-y,0px)!important;bottom:auto!important;left:0!important;right:0!important;
+  z-index:9!important;background:#fff!important;
+ }
+ html.club-ios.club-chat-locked:not(.btwn-chat-keyboard) #app>.wrap>.section-switch{
+  position:fixed!important;top:var(--club-chat-nav-top,auto)!important;bottom:var(--club-chat-nav-bottom,0px)!important;
+  left:0!important;right:0!important;max-height:none!important;z-index:8!important;
+ }
+ html.club-ios.club-chat-locked:not(.btwn-chat-keyboard) #app #chat.section:not(.hidden){
+  position:fixed!important;top:var(--club-chat-top,56px)!important;bottom:auto!important;left:0!important;right:0!important;
+  width:100%!important;height:var(--club-chat-height,calc(100vh - 134px))!important;max-height:none!important;min-height:0!important;
+  margin:0!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;
+ }
+ html.club-ios.club-chat-locked #app #chat.section>.wrap{
+  box-sizing:border-box!important;display:flex!important;flex-direction:column!important;flex:1 1 0!important;
+  height:100%!important;max-height:100%!important;min-height:0!important;width:100%!important;margin:0 auto!important;
+  overflow:hidden!important;justify-content:flex-start!important;transform:none!important;animation:none!important;
+ }
+ html.club-ios.club-chat-locked #app #chat .section-head{flex:0 0 auto!important;}
+ html.club-ios.club-chat-locked #app #chat #chatSearchPanel:not([hidden]){flex:0 1 auto!important;min-height:0!important;max-height:30%!important;overflow:auto!important;}
+ html.club-ios.club-chat-locked #app #chat #sharedChatBox{
+  box-sizing:border-box!important;display:flex!important;flex-direction:column!important;flex:1 1 0!important;
+  height:0!important;min-height:0!important;max-height:none!important;min-width:0!important;overflow:hidden!important;
+ }
+ html.club-ios.club-chat-locked #app #chat #sharedChatBox .chat-log:not([hidden]){
+  box-sizing:border-box!important;display:flex!important;flex:1 1 0!important;height:0!important;min-height:0!important;max-height:none!important;
+  overflow-y:scroll!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  scroll-behavior:auto!important;transform:none!important;animation:none!important;
+ }
+ html.club-ios.club-chat-locked #app #chat #sharedChatBox .chat-log>*{flex:0 0 auto!important;}
+ html.club-ios.club-chat-locked #app #chat #sharedChatBox .chat-log[hidden]{display:none!important;}
+ html.club-ios.club-chat-locked #app #chat #sharedChatBox :is(#chatForm,#chatHistoryBar,#trayInfo){flex:0 0 auto!important;}
+ html.club-ios.club-chat-locked #app #chat #sharedChatBox #chatTray{flex:0 1 auto!important;max-height:65px!important;overflow:auto!important;}
+}
+@keyframes clubIosChatArrival{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes clubIosChatEntrance{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){
+ html.club-ios #sharedChatBox .chat-row.club-ios-chat-arrival{animation:clubIosChatArrival 620ms cubic-bezier(.22,.7,.25,1) 1;}
+ html.club-ios #chat .club-ios-chat-entrance{animation:clubIosChatEntrance 780ms cubic-bezier(.22,.7,.25,1) 1;}
 }
 </style>
 <script id="ios-chat-motion-once-controller">
@@ -3046,42 +3087,111 @@ html.club-ios.sc-keyboard #app #screen #stageWrap#stageWrap.expanded #scChatDock
  const root=document.documentElement;
  if(!root.classList.contains('club-ios'))return;
  const chat=document.getElementById('chat'),box=document.getElementById('sharedChatBox'),app=document.getElementById('app');
- if(!chat||!box||!app)return;
- const narrow=matchMedia('(max-width:760px)'),reduced=matchMedia('(prefers-reduced-motion:reduce)');
+ const top=document.querySelector('body>.top'),nav=document.querySelector('#app>.wrap>.section-switch');
+ if(!chat||!box||!app||!top||!nav)return;
+ const narrow=matchMedia('(max-width:760px)'),reduced=matchMedia('(prefers-reduced-motion:reduce)'),vv=window.visualViewport;
  const seen=new Set(),active=new Map();
- let lastUserScroll=0,entryVisible=false;
- function clear(node){const item=active.get(node);if(!item)return;clearTimeout(item.timer);node.removeEventListener('animationend',item.end);node.removeEventListener('animationcancel',item.end);node.classList.remove(item.cls);active.delete(node);}
- function once(node,cls,duration){if(!node||!narrow.matches||reduced.matches||active.has(node))return;
-  const end=e=>{if(e.target===node)clear(node);};
-  active.set(node,{cls,end,timer:setTimeout(()=>clear(node),duration+100)});
-  node.addEventListener('animationend',end);node.addEventListener('animationcancel',end);
-  node.classList.add(cls);
+ let locked=false,entryVisible=false,frame=0,entryFrame=0,entryPlayed=false,gesture=null,layoutSignature='';
+ const isChat=()=>narrow.matches&&!app.classList.contains('hidden')&&!chat.classList.contains('hidden')&&chat.contains(box);
+ const set=(key,value)=>root.style.setProperty(key,Math.max(0,value)+'px');
+ function currentLog(){const h=document.getElementById('chatHistoryLog');return h&&!h.hidden?h:document.getElementById('chatLog');}
+ function measure(){
+  frame=0;if(!locked)return;
+  if(root.classList.contains('btwn-chat-keyboard')){layoutSignature='';return;}
+  if(vv&&vv.scale>1.01)return; // do not interfere with explicit pinch zoom
+  const y=Math.round(vv?vv.offsetTop:0),h=Math.round(vv?vv.height:window.innerHeight);
+  const th=top.offsetHeight,nh=nav.offsetHeight;
+  if(h<=0||th<=0||nh<=0)return;
+  const sig=[y,h,th,nh].join('/');if(sig===layoutSignature)return;layoutSignature=sig;
+  const log=currentLog(),near=log&&log.scrollHeight-log.clientHeight-log.scrollTop<80,old=log?log.scrollTop:0;
+  set('--club-chat-y',y);set('--club-chat-top',y+th);set('--club-chat-height',h-th-nh);
+  set('--club-chat-nav-top',y+h-nh);root.style.setProperty('--club-chat-nav-bottom','auto');
+  if(log)log.scrollTop=near?log.scrollHeight:old;
  }
- function stopForScroll(){lastUserScroll=Date.now();for(const node of Array.from(active.keys()))clear(node);}
- // Gesture starts before scrolling: never move or reanimate a row already on screen.
- for(const type of ['touchmove','wheel'])box.addEventListener(type,stopForScroll,{passive:true,capture:true});
- box.addEventListener('scroll',()=>{if(Date.now()-lastUserScroll<250)stopForScroll();},{passive:true,capture:true});
- box.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key)&&!e.target.matches('input,textarea,select,[contenteditable]'))stopForScroll();},true);
- box.addEventListener('focusin',()=>{const wrap=chat.querySelector(':scope > .wrap');if(wrap)clear(wrap);},true);
- // Called only from pushChat, never from scroll/layout/visibility observers.
- // Old/initial rows are remembered without animation; later insertions animate once by ID.
+ function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
+ function lock(){
+  if(locked)return;locked=true;layoutSignature='';
+  window.scrollTo(0,0);
+  root.classList.add('club-chat-locked');
+  measure();schedule();
+ }
+ function unlock(){
+  if(!locked)return;locked=false;gesture=null;layoutSignature='';
+  root.classList.remove('club-chat-locked');
+  for(const k of ['--club-chat-y','--club-chat-top','--club-chat-height','--club-chat-nav-top','--club-chat-nav-bottom'])root.style.removeProperty(k);
+ }
+ function clear(node){
+  const item=active.get(node);if(!item)return;
+  clearTimeout(item.timer);node.removeEventListener('animationend',item.end);node.removeEventListener('animationcancel',item.end);
+  node.classList.remove(item.cls);active.delete(node);
+ }
+ function once(node,cls,duration){
+  if(!node||!narrow.matches||reduced.matches||active.has(node))return;
+  const end=e=>{if(e.target===node)clear(node);};
+  active.set(node,{cls,end,timer:setTimeout(()=>clear(node),duration+120)});
+  node.addEventListener('animationend',end);node.addEventListener('animationcancel',end);node.classList.add(cls);
+ }
+ function stopEntry(){for(const [node,item] of Array.from(active.entries()))if(item.cls==='club-ios-chat-entrance')clear(node);}
+ // Only freshly inserted messages animate. Scroll events never start or replay motion.
  window.clubIosChatMotion=function(node,id,fresh,mine){
   if(!narrow.matches)return false;
   const key=id==null?null:String(id),known=key!==null&&seen.has(key);
   if(key!==null&&!known){seen.add(key);if(seen.size>3000)seen.delete(seen.values().next().value);}
-  if(fresh&&!known&&!reduced.matches&&box.getClientRects().length&&node.getClientRects().length&&(mine||Date.now()-lastUserScroll>=250))once(node,'club-ios-chat-arrival',620);
+  if(fresh&&!known&&!reduced.matches&&node.getClientRects().length)once(node,'club-ios-chat-arrival',620);
   return true;
  };
- // Normal entry is an opacity-only fade, with no persistent transform on the scrolling parent.
+ // Animate the visible elements themselves, never their scrollable parent.
+ function playEntry(){
+  entryFrame=0;if(!isChat()||entryPlayed||reduced.matches)return;entryPlayed=true;
+  for(const node of [chat.querySelector('.section-head'),document.getElementById('chatForm')])once(node,'club-ios-chat-entrance',780);
+  const log=currentLog();if(!log||log.hidden)return;
+  const rect=log.getBoundingClientRect(),rows=Array.from(log.children);
+  const targets=new Set(rows.slice(-18)); // new tab opens at the newest messages
+  for(const row of rows){const b=row.getBoundingClientRect();if(b.bottom>rect.top&&b.top<rect.bottom)targets.add(row);}
+  for(const row of targets)once(row,'club-ios-chat-entrance',780);
+ }
  window.clubIosChatEntrance=function(){
   if(!narrow.matches)return false;
-  const wrap=chat.querySelector(':scope > .wrap');
-  if(!reduced.matches)once(wrap,'club-ios-chat-entrance',780);
+  if(isChat()&&!entryPlayed&&!entryFrame)entryFrame=requestAnimationFrame(playEntry);
   return true;
  };
- function checkEntry(){const on=!app.classList.contains('hidden')&&!chat.classList.contains('hidden');if(!on&&entryVisible){for(const node of Array.from(active.keys()))clear(node);}entryVisible=on;}
- const obs=new MutationObserver(checkEntry);obs.observe(app,{attributes:true,attributeFilter:['class']});obs.observe(chat,{attributes:true,attributeFilter:['class']});
- checkEntry();
+ function check(){
+  const on=isChat();
+  if(on){lock();if(!entryVisible){entryPlayed=false;window.clubIosChatEntrance();}}
+  else{unlock();if(entryVisible){for(const node of Array.from(active.keys()))clear(node);if(entryFrame)cancelAnimationFrame(entryFrame);entryFrame=0;entryPlayed=false;}}
+  entryVisible=on;
+ }
+ // Older Safari ignores overscroll-behavior. Confine vertical touch gestures to
+ // a real scrollable child, including search results and an open overlay.
+ function scrollable(start,dy){
+  for(let el=start;el&&el!==document.body&&el!==root;el=el.parentElement){
+   if(el===app||el===chat||el===box)continue;
+   const style=getComputedStyle(el);
+   if(!/^(auto|scroll|overlay)$/.test(style.overflowY)||el.scrollHeight<=el.clientHeight+1)continue;
+   const max=el.scrollHeight-el.clientHeight;
+   if((dy>0&&el.scrollTop>0.5)||(dy<0&&el.scrollTop<max-0.5))return true;
+  }
+  return false;
+ }
+ document.addEventListener('touchstart',e=>{
+  if(!locked||e.touches.length!==1){gesture=null;return;}
+  const t=e.touches[0];gesture={x:t.clientX,y:t.clientY,target:e.target};
+ },{passive:true,capture:true});
+ document.addEventListener('touchmove',e=>{
+  if(!locked||!gesture||e.touches.length!==1||(vv&&vv.scale>1.01))return;
+  const t=e.touches[0],dy=t.clientY-gesture.y,dx=t.clientX-gesture.x;
+  if(Math.abs(dy)<Math.abs(dx)||Math.abs(dy)<1)return;
+  gesture.x=t.clientX;gesture.y=t.clientY;
+  if(box.contains(gesture.target))stopEntry();
+  if(!scrollable(gesture.target,dy)&&e.cancelable)e.preventDefault();
+ },{passive:false,capture:true});
+ for(const type of ['touchend','touchcancel'])document.addEventListener(type,()=>{gesture=null;},{passive:true,capture:true});
+ const obs=new MutationObserver(check);obs.observe(app,{attributes:true,attributeFilter:['class']});obs.observe(chat,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['class']});
+ if(typeof ResizeObserver!=='undefined'){const sizes=new ResizeObserver(schedule);sizes.observe(top);sizes.observe(nav);}
+ window.addEventListener('resize',()=>{check();schedule();});window.addEventListener('orientationchange',schedule);
+ if(vv){vv.addEventListener('resize',schedule);vv.addEventListener('scroll',schedule);}
+ check();
 })();
 </script>
 <style id="ios-btwn-search-date-unified">
